@@ -5,7 +5,9 @@ members = [
     "contracts/bitcoin-address-contract",
     "contracts/bitcoin-tip-contract",
     "contracts/bitcoin-inbox-contract",
+    "contracts/bitcoin-history-contract",
     "inbox",
+    "history",
     "bridge",
     "webapp",
 ]
@@ -21,6 +23,7 @@ repository = "https://github.com/freenet/freenet-bitcoin"
 freenet-bitcoin-common = { path = "common" }
 freenet-bitcoin-generation = { path = "generation" }
 freenet-bitcoin-inbox = { path = "inbox" }
+freenet-bitcoin-history = { path = "history" }
 
 # 0.8.5 is what freenet-core and River are on. The bump is not cosmetic: it is
 # required for freenet-migrate's runtime half, because freenet-stdlib's

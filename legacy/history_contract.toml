@@ -1,0 +1,13 @@
+# Superseded generations of bitcoin-history-contract. See address_contract.toml
+# for the procedure: append the outgoing hash BEFORE rebuilding, and commit the
+# entry with the rebuilt WASM.
+#
+# Like the inbox contract, nothing needs to be migrated forward from an old
+# history generation: every epoch shard is derivable deterministically from
+# Bitcoin Core's header index (even on pruned nodes), so on a re-key the bridge
+# simply backfills the configured `history_epochs` shards under the new code
+# hash and advances its `freenet-bitcoin.history` pointer. Entries are recorded
+# here so `scripts/deploy.sh` can refuse to roll backwards onto a retired
+# generation.
+#
+# No entries yet: H1 is the initial generation.

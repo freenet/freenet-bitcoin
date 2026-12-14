@@ -62,6 +62,13 @@ cargo build --target "$CONTRACT_TARGET" \
   -p bitcoin-inbox-contract \
   --features contract --release --target-dir "$TARGET_DIR"
 
+# The history contract also gets its own invocation for the same reason:
+# isolating it ensures it can never alter the address, tip, or inbox contracts'
+# bytes (and therefore their contract keys) via Cargo feature unification.
+cargo build --target "$CONTRACT_TARGET" \
+  -p bitcoin-history-contract \
+  --features contract --release --target-dir "$TARGET_DIR"
+
 OUT="$TARGET_DIR/$CONTRACT_TARGET/release"
 
 # Fail closed. An allow-list of what a path in these bytes may look like would
@@ -69,7 +76,7 @@ OUT="$TARGET_DIR/$CONTRACT_TARGET/release"
 # that are known to VARY and refuses if any of them survived. A root that
 # varies and is not listed here is the next instance of this bug.
 for f in "$OUT"/bitcoin_address_contract.wasm "$OUT"/bitcoin_tip_contract.wasm \
-  "$OUT"/bitcoin_inbox_contract.wasm; do
+  "$OUT"/bitcoin_inbox_contract.wasm "$OUT"/bitcoin_history_contract.wasm; do
   for probe in "$CARGO_DIR" "$RUSTUP_DIR" "$REPO" "${HOME:-/nonexistent}"; do
     if grep -qaF -- "$probe" "$f"; then
       echo "REFUSING: $(basename "$f") contains the build-machine path '$probe'." >&2

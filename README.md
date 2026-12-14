@@ -20,6 +20,12 @@ Bitcoin network -> Bitcoin Core (pruned) -> bridge -> Freenet contracts -> your 
 - **`BitcoinTipContract(network)`** — the public chain tip and recent blocks, so
   confirmation depth is computed once rather than duplicated per address, and an
   application's first screen can show live Bitcoin data with no credential.
+- **`BitcoinHistoryContract(network, epoch)`** — epoch-sharded block-hash
+  history (`2,016` blocks per shard, ~77 KiB each), so applications using
+  Bitcoin blocks as a multi-week or multi-month anti-pre-mining entropy beacon
+  (30, 60, or 365+ real days) can verify historical anchors without bloating
+  `BitcoinTipContract` or re-keying contracts when extending the window. See
+  [docs/history-beacon.md](docs/history-beacon.md).
 - **`BitcoinInboxContract(bridge)`**: the bridge's request inbox. A Ghost Key
   holder asks the bridge to watch a script by appending a request sealed to
   the bridge; the bridge acts on it and removes it. This is the bridge's only
@@ -93,6 +99,7 @@ These are constantly confused and must not be.
 ## Documentation
 
 - [docs/architecture.md](docs/architecture.md) — design, reorg model, SPV, related-contract limits
+- [docs/history-beacon.md](docs/history-beacon.md) — epoch-sharded block history (5,184+ blocks / 30–365d anti-pre-mining beacon)
 - [docs/privacy.md](docs/privacy.md) — what leaks, to whom, and what does not
 - [docs/trust-boundaries.md](docs/trust-boundaries.md) — boundaries and the attacks considered
 - [docs/deployment.md](docs/deployment.md) — running it, and the traps

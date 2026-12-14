@@ -2,6 +2,7 @@ pub mod chain;
 pub mod config;
 pub mod freenet;
 pub mod generation;
+pub mod history;
 pub mod inbox;
 pub mod migrate;
 pub mod observer;

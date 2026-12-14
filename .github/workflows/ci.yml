@@ -46,14 +46,19 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace
              --exclude bitcoin-address-contract --exclude bitcoin-tip-contract
-             --exclude bitcoin-inbox-contract
+             --exclude bitcoin-inbox-contract --exclude bitcoin-history-contract
              --all-targets --features freenet-bitcoin-inbox/seal -- -D warnings
 
-      # The inbox contract is linted on the target and features it ships with.
-      # On the host without `contract` its `#[contract]` expansion does not
-      # compile at all, which is why the host step above excludes it.
+      # The inbox and history contracts are linted on the target and features
+      # they ship with. On the host without `contract` their `#[contract]`
+      # expansion does not compile at all, which is why the host step above
+      # excludes them.
       - name: Clippy (inbox contract, wasm target)
         run: cargo clippy -p bitcoin-inbox-contract
+             --target wasm32-unknown-unknown --features contract -- -D warnings
+
+      - name: Clippy (history contract, wasm target)
+        run: cargo clippy -p bitcoin-history-contract
              --target wasm32-unknown-unknown --features contract -- -D warnings
 
       # The merge laws, SPV verification, and the service layer. These assert
@@ -71,7 +76,7 @@ jobs:
         # though the bridge crate is not tested at all. That false reading cost
         # a review cycle. Keep it greppable.
         run: |
-          cargo test -p freenet-bitcoin-common -p freenet-bitcoin-generation -p bitcoin-freenet-bridge -p freenet-bitcoin-webapp -p freenet-bitcoin-inbox --features freenet-bitcoin-inbox/seal
+          cargo test -p freenet-bitcoin-common -p freenet-bitcoin-generation -p freenet-bitcoin-history -p bitcoin-freenet-bridge -p freenet-bitcoin-webapp -p freenet-bitcoin-inbox --features freenet-bitcoin-inbox/seal
 
       # The webapp ships as wasm, so lint the target that actually ships --
       # native-only dead-code findings there are noise, and wasm-only ones
@@ -94,7 +99,8 @@ jobs:
           ./scripts/check-wasm-imports.sh \
             target/wasm32-unknown-unknown/release/bitcoin_address_contract.wasm \
             target/wasm32-unknown-unknown/release/bitcoin_tip_contract.wasm \
-            target/wasm32-unknown-unknown/release/bitcoin_inbox_contract.wasm
+            target/wasm32-unknown-unknown/release/bitcoin_inbox_contract.wasm \
+            target/wasm32-unknown-unknown/release/bitcoin_history_contract.wasm
 
       # A contract's key is BLAKE3(BLAKE3(wasm) || params), so the code hash IS
       # the contract's identity. Print it so a re-key is visible in the log of

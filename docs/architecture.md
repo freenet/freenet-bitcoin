@@ -16,6 +16,8 @@ pieces are divided the way they are.
         │   BitcoinAddressContract(network, spk)  │
         │                                         │
         │   BitcoinTipContract(network)           │
+        │                                         │
+        │   BitcoinHistoryContract(network, ep)   │
         └──────────────▲──────────────────────────┘
                        │ signed observations (public, generic)
               Bitcoin/Freenet bridge

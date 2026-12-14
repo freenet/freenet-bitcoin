@@ -178,6 +178,20 @@ impl ChainClient {
         ))
     }
 
+    /// Compact `(hash, block_time)` for one height, read from Bitcoin Core's
+    /// block-header index. Works on pruned nodes all the way back to block 0.
+    pub fn block_entry_at(
+        &self,
+        height: u32,
+    ) -> Result<freenet_bitcoin_history::HistoryBlockEntry> {
+        let hash = self.rpc.get_block_hash(height as u64)?;
+        let header = self.rpc.get_block_header(&hash)?;
+        Ok(freenet_bitcoin_history::HistoryBlockEntry {
+            hash: BlockHash(hash.to_byte_array()),
+            block_time: header.time,
+        })
+    }
+
     /// Long-poll for a new block.
     ///
     /// Cheaper and lower-latency than polling `getbestblockhash`, and it means
