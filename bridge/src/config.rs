@@ -47,10 +47,25 @@ pub struct NetworkConfig {
     /// cap with ancient history rather than recent activity.
     #[serde(default = "default_demo_backfill")]
     pub demo_backfill_blocks: u32,
+    /// Number of 2,016-block difficulty epochs published to
+    /// `BitcoinHistoryContract` (`E`, `E-1`, ..., `E-(N-1)`).
+    ///
+    /// Default is `4` (`6,049..=8,064` blocks = 42–56 nominal days), which
+    /// guarantees >= 5,184 blocks (30+ real calendar days even during sustained
+    /// +20% fast-block periods before difficulty retargets). Raise this value
+    /// to serve longer horizons (e.g. `6` for 60+ real days, `28` for 1 year)
+    /// without touching any contract WASM, or set `0` to disable history
+    /// publishing for this network.
+    #[serde(default = "default_history_epochs")]
+    pub history_epochs: u32,
 }
 
 fn default_demo_backfill() -> u32 {
     144
+}
+
+fn default_history_epochs() -> u32 {
+    freenet_bitcoin_history::DEFAULT_HISTORY_EPOCHS
 }
 
 fn default_deep_confirmations() -> u32 {
@@ -160,6 +175,34 @@ mod tests {
         )
         .unwrap();
         assert_eq!(cfg.networks[0].deep_confirmations, 6);
+        assert_eq!(
+            cfg.networks[0].history_epochs,
+            freenet_bitcoin_history::DEFAULT_HISTORY_EPOCHS
+        );
+    }
+
+    #[test]
+    fn history_epochs_can_be_raised_for_longer_horizons_or_disabled() {
+        let cfg: BridgeConfig = toml::from_str(
+            r#"
+            signing_key_path = "/k"
+            database_path = "/d"
+            contract_dir = "/c"
+
+            [[networks]]
+            network = "Bitcoin"
+            rpc_url = "http://127.0.0.1:8332"
+            history_epochs = 7
+
+            [[networks]]
+            network = "Signet"
+            rpc_url = "http://127.0.0.1:38332"
+            history_epochs = 0
+            "#,
+        )
+        .unwrap();
+        assert_eq!(cfg.networks[0].history_epochs, 7);
+        assert_eq!(cfg.networks[1].history_epochs, 0);
     }
 
     /// A depth past the blocks the bridge keeps ends no watch, and a backfill

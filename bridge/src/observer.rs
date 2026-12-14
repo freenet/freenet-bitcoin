@@ -703,6 +703,7 @@ mod tests {
             max_reorg_depth: 100,
             always_watch: Vec::new(),
             demo_backfill_blocks: 144,
+            history_epochs: freenet_bitcoin_history::DEFAULT_HISTORY_EPOCHS,
         })
         .expect("the RPC client is lazy, so no node is contacted")
     }

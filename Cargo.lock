@@ -297,6 +297,7 @@ dependencies = [
  "ed25519-dalek",
  "freenet-bitcoin-common",
  "freenet-bitcoin-generation",
+ "freenet-bitcoin-history",
  "freenet-bitcoin-inbox",
  "freenet-migrate",
  "freenet-migrate-build",
@@ -315,6 +316,16 @@ dependencies = [
  "toml",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "bitcoin-history-contract"
+version = "0.1.0"
+dependencies = [
+ "ciborium",
+ "freenet-bitcoin-history",
+ "freenet-stdlib",
+ "serde",
 ]
 
 [[package]]
@@ -1767,6 +1778,17 @@ dependencies = [
  "freenet-bitcoin-common",
  "freenet-migrate",
  "freenet-stdlib",
+]
+
+[[package]]
+name = "freenet-bitcoin-history"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "ciborium",
+ "ed25519-dalek",
+ "freenet-bitcoin-common",
+ "serde",
 ]
 
 [[package]]

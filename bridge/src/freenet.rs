@@ -19,6 +19,9 @@ use anyhow::{anyhow, Context, Result};
 use freenet_bitcoin_common::{
     to_cbor, BitcoinAddressParameters, BitcoinTipParameters, SignedClaim, SignedTipEntry,
 };
+use freenet_bitcoin_history::{
+    BitcoinHistoryParameters, BitcoinHistoryStateV1, SignedHistorySegment,
+};
 use freenet_stdlib::client_api::{
     ClientError, ClientRequest, ContractRequest, ContractResponse, ErrorKind, HostResponse, WebApi,
 };
@@ -263,6 +266,7 @@ pub struct ContractWasm {
     pub address: Vec<u8>,
     pub tip: Vec<u8>,
     pub inbox: Vec<u8>,
+    pub history: Vec<u8>,
 }
 
 impl ContractWasm {
@@ -275,6 +279,7 @@ impl ContractWasm {
             address: read("bitcoin_address_contract.wasm")?,
             tip: read("bitcoin_tip_contract.wasm")?,
             inbox: read("bitcoin_inbox_contract.wasm")?,
+            history: read("bitcoin_history_contract.wasm")?,
         })
     }
 }
@@ -289,6 +294,8 @@ pub struct FreenetPublisher {
     /// inbox itself is read and written by `inbox::InboxWorker` over its own
     /// connection.
     inbox_code: Arc<ContractCode<'static>>,
+    /// Epoch-sharded block-hash history contract WASM (`2,016` blocks/shard).
+    history_code: Arc<ContractCode<'static>>,
     /// The frozen pointer contract. Vendored bytes, never rebuilt: the whole
     /// point of a pointer is that its own address does not move.
     pointer_code: Arc<ContractCode<'static>>,
@@ -308,6 +315,7 @@ impl FreenetPublisher {
             address_code: Arc::new(ContractCode::from(wasm.address.clone())),
             tip_code: Arc::new(ContractCode::from(wasm.tip.clone())),
             inbox_code: Arc::new(ContractCode::from(wasm.inbox.clone())),
+            history_code: Arc::new(ContractCode::from(wasm.history.clone())),
             pointer_code: Arc::new(ContractCode::from(
                 freenet_bitcoin_generation::POINTER_CONTRACT_WASM.to_vec(),
             )),
@@ -328,6 +336,15 @@ impl FreenetPublisher {
         Ok(ContractKey::from_params_and_code(
             Parameters::from(bytes),
             self.tip_code.as_ref(),
+        ))
+    }
+
+    /// Contract key for one Bitcoin history epoch shard (`2,016` blocks).
+    pub fn history_key(&self, params: &BitcoinHistoryParameters) -> Result<ContractKey> {
+        let bytes = to_cbor(params).map_err(|e| anyhow!(e))?;
+        Ok(ContractKey::from_params_and_code(
+            Parameters::from(bytes),
+            self.history_code.as_ref(),
         ))
     }
 
@@ -360,6 +377,15 @@ impl FreenetPublisher {
     /// inbox generation pointer names.
     pub fn inbox_code_hash(&self) -> [u8; 32] {
         let bytes: &[u8] = self.inbox_code.hash().as_ref();
+        let mut out = [0u8; 32];
+        out.copy_from_slice(&bytes[..32]);
+        out
+    }
+
+    /// The 32-byte code hash of the epoch-sharded history contract WASM, which
+    /// the history generation pointer names.
+    pub fn history_code_hash(&self) -> [u8; 32] {
+        let bytes: &[u8] = self.history_code.hash().as_ref();
         let mut out = [0u8; 32];
         out.copy_from_slice(&bytes[..32]);
         out
@@ -513,6 +539,35 @@ impl FreenetPublisher {
         );
         let container = ContractContainer::from(ContractWasmAPIVersion::V1(WrappedContract::new(
             self.tip_code.clone(),
+            Parameters::from(param_bytes),
+        )));
+
+        self.put_or_update(key, container, state_bytes).await?;
+        Ok(key)
+    }
+
+    /// Ensure an epoch-sharded history contract exists and carries these signed
+    /// 56-block segments.
+    ///
+    /// Idempotent under the contract's CRDT merge: publishing a single updated
+    /// segment merges it cleanly with all other segments already held by the
+    /// shard.
+    pub async fn publish_history(
+        &self,
+        params: &BitcoinHistoryParameters,
+        segments: &[SignedHistorySegment],
+    ) -> Result<ContractKey> {
+        let state = BitcoinHistoryStateV1::from_segments(params, segments.iter().cloned())
+            .map_err(|e| anyhow!("refusing to publish history segments we cannot verify: {e}"))?;
+        let param_bytes = to_cbor(params).map_err(|e| anyhow!(e))?;
+        let state_bytes = to_cbor(&state).map_err(|e| anyhow!(e))?;
+
+        let key = ContractKey::from_params_and_code(
+            Parameters::from(param_bytes.clone()),
+            self.history_code.as_ref(),
+        );
+        let container = ContractContainer::from(ContractWasmAPIVersion::V1(WrappedContract::new(
+            self.history_code.clone(),
             Parameters::from(param_bytes),
         )));
 
@@ -709,6 +764,19 @@ pub fn instance_id_b58(key: &ContractKey) -> String {
 pub fn address_instance_id(
     code_hash: &[u8; 32],
     params: &BitcoinAddressParameters,
+) -> Result<ContractInstanceId> {
+    let param_bytes = to_cbor(params).map_err(|e| anyhow!(e))?;
+    let mut h = blake3::Hasher::new();
+    h.update(code_hash);
+    h.update(&param_bytes);
+    Ok(ContractInstanceId::new(*h.finalize().as_bytes()))
+}
+
+/// Derive a history epoch shard's instance id from a code hash and parameters,
+/// without needing the WASM itself.
+pub fn history_instance_id(
+    code_hash: &[u8; 32],
+    params: &BitcoinHistoryParameters,
 ) -> Result<ContractInstanceId> {
     let param_bytes = to_cbor(params).map_err(|e| anyhow!(e))?;
     let mut h = blake3::Hasher::new();
@@ -1093,6 +1161,7 @@ mod link_tests {
                 address: vec![0, 1, 2, 3],
                 tip: vec![4, 5, 6, 7],
                 inbox: vec![8, 9, 10, 11],
+                history: vec![12, 13, 14, 15],
             },
         )
     }

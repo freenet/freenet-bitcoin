@@ -442,6 +442,7 @@ async fn observation_loop(
     // an unchanged record is harmless.
     let mut pointers_due = std::time::Instant::now() + pointer_wait(pointers_ok);
     let mut walks = bitcoin_freenet_bridge::migrate::WalkClock::default();
+    let mut history_tracker = bitcoin_freenet_bridge::history::HistorySyncTracker::default();
     // Per network, how many rounds in a row its checkpoint has been held back.
     let mut held_rounds: std::collections::HashMap<BitcoinNetwork, u32> =
         std::collections::HashMap::new();
@@ -454,6 +455,7 @@ async fn observation_loop(
                 &store,
                 publisher.as_ref(),
                 &mut walks,
+                &mut history_tracker,
                 &mut held_rounds,
             )
             .await
@@ -478,6 +480,7 @@ async fn observe_once(
     store: &Store,
     publisher: &FreenetPublisher,
     walks: &mut bitcoin_freenet_bridge::migrate::WalkClock,
+    history_tracker: &mut bitcoin_freenet_bridge::history::HistorySyncTracker,
     held_rounds: &mut std::collections::HashMap<BitcoinNetwork, u32>,
 ) -> Result<()> {
     // While the node is still doing initial block download, an absence of
@@ -516,7 +519,11 @@ async fn observe_once(
     // and a re-confirmation moments later would have the bridge assert both
     // about one outpoint at one identical `as_of`. See
     // `Observer::retraction_claims`.
+    let prev_checkpoint_height = store.checkpoint(obs.network())?.map(|cp| cp.height);
     let mut reorg = obs.handle_reorg(store)?;
+    let reorg_from_height = prev_checkpoint_height
+        .filter(|&cp| reorg.resume_from <= cp)
+        .map(|_| reorg.resume_from);
     if reorg.resume_from == 0 {
         // First run: start from the current tip rather than scanning the whole
         // chain. History for a newly-watched script is a separate concern (see
@@ -768,6 +775,27 @@ async fn observe_once(
         }
     }
 
+    if !node_unreachable {
+        match bitcoin_freenet_bridge::history::sync_history_for_network(
+            obs,
+            signer,
+            publisher,
+            history_tracker,
+            tip,
+            reorg_from_height,
+        )
+        .await
+        {
+            Ok(unreachable) => node_unreachable |= unreachable,
+            Err(e) => {
+                tracing::error!(
+                    network = ?obs.network(),
+                    "synchronizing history epoch shards failed: {e:#}"
+                );
+            }
+        }
+    }
+
     match deferred_checkpoint {
         // Kept, so the next round scans these blocks again and re-signs the
         // `claims_from_block` claims that did not get out. Re-publishing what
@@ -903,6 +931,7 @@ async fn print_generation(cfg: BridgeConfig) -> Result<()> {
         (&wasm.address, "bitcoin_address_contract.wasm"),
         (&wasm.tip, "bitcoin_tip_contract.wasm"),
         (&wasm.inbox, "bitcoin_inbox_contract.wasm"),
+        (&wasm.history, "bitcoin_history_contract.wasm"),
     ] {
         println!(
             "installed: {}  {file}",

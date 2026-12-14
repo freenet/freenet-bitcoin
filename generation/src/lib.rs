@@ -91,6 +91,12 @@ pub enum Artifact {
     /// A client derives the inbox address from the code hash in this pointer
     /// and `freenet_bitcoin_inbox::InboxParameters::production(bridge)`.
     Inbox,
+    /// Epoch-sharded Bitcoin block-hash history (`2,016` blocks per shard),
+    /// for applications needing multi-week or multi-month anti-pre-mining
+    /// entropy beacons. A client derives each epoch shard's address from the
+    /// code hash in this pointer and
+    /// `freenet_bitcoin_history::BitcoinHistoryParameters`.
+    History,
 }
 
 impl Artifact {
@@ -105,6 +111,7 @@ impl Artifact {
             Artifact::Address => b"freenet-bitcoin.address",
             Artifact::Tip => b"freenet-bitcoin.tip",
             Artifact::Inbox => b"freenet-bitcoin.inbox",
+            Artifact::History => b"freenet-bitcoin.history",
         }
     }
 
@@ -114,10 +121,16 @@ impl Artifact {
             Artifact::Address => "address contract",
             Artifact::Tip => "tip contract",
             Artifact::Inbox => "request inbox contract",
+            Artifact::History => "history contract",
         }
     }
 
-    pub const ALL: [Artifact; 3] = [Artifact::Address, Artifact::Tip, Artifact::Inbox];
+    pub const ALL: [Artifact; 4] = [
+        Artifact::Address,
+        Artifact::Tip,
+        Artifact::Inbox,
+        Artifact::History,
+    ];
 }
 
 /// A bridge id, reinterpreted as the Ed25519 key that signs its pointers.
@@ -243,6 +256,7 @@ mod tests {
         assert_eq!(Artifact::Address.app_id(), b"freenet-bitcoin.address");
         assert_eq!(Artifact::Tip.app_id(), b"freenet-bitcoin.tip");
         assert_eq!(Artifact::Inbox.app_id(), b"freenet-bitcoin.inbox");
+        assert_eq!(Artifact::History.app_id(), b"freenet-bitcoin.history");
     }
 
     /// A different bridge is a different pointer: two operators may genuinely

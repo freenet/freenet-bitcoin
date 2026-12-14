@@ -20,7 +20,8 @@ script = '''
 ./scripts/check-wasm-imports.sh \
   target/${CONTRACT_TARGET}/release/bitcoin_address_contract.wasm \
   target/${CONTRACT_TARGET}/release/bitcoin_tip_contract.wasm \
-  target/${CONTRACT_TARGET}/release/bitcoin_inbox_contract.wasm
+  target/${CONTRACT_TARGET}/release/bitcoin_inbox_contract.wasm \
+  target/${CONTRACT_TARGET}/release/bitcoin_history_contract.wasm
 '''
 
 [tasks.code-hashes]
@@ -63,12 +64,13 @@ args = ["build", "--release", "-p", "bitcoin-freenet-bridge"]
 dependencies = ["sync-webapp-contracts"]
 command = "cargo"
 args = ["test", "-p", "freenet-bitcoin-common", "-p", "freenet-bitcoin-generation",
-        "-p", "bitcoin-freenet-bridge", "-p", "freenet-bitcoin-webapp",
-        "-p", "freenet-bitcoin-inbox", "--features", "freenet-bitcoin-inbox/seal"]
+        "-p", "freenet-bitcoin-history", "-p", "bitcoin-freenet-bridge",
+        "-p", "freenet-bitcoin-webapp", "-p", "freenet-bitcoin-inbox",
+        "--features", "freenet-bitcoin-inbox/seal"]
 
 [tasks.preflight]
 description = "Everything CI runs, before you push"
-dependencies = ["fmt-check", "clippy", "clippy-inbox-contract", "test", "check-imports", "code-hashes"]
+dependencies = ["fmt-check", "clippy", "clippy-inbox-contract", "clippy-history-contract", "test", "check-imports", "code-hashes"]
 
 [tasks.fmt-check]
 command = "cargo"
@@ -79,12 +81,19 @@ dependencies = ["sync-webapp-contracts"]
 command = "cargo"
 args = ["clippy", "--workspace", "--exclude", "bitcoin-address-contract",
         "--exclude", "bitcoin-tip-contract", "--exclude", "bitcoin-inbox-contract",
+        "--exclude", "bitcoin-history-contract",
         "--all-targets", "--features", "freenet-bitcoin-inbox/seal", "--", "-D", "warnings"]
 
 [tasks.clippy-inbox-contract]
 description = "Lint the inbox contract on the target and features it ships with"
 command = "cargo"
 args = ["clippy", "-p", "bitcoin-inbox-contract", "--target", "${CONTRACT_TARGET}",
+        "--features", "contract", "--", "-D", "warnings"]
+
+[tasks.clippy-history-contract]
+description = "Lint the history contract on the target and features it ships with"
+command = "cargo"
+args = ["clippy", "-p", "bitcoin-history-contract", "--target", "${CONTRACT_TARGET}",
         "--features", "contract", "--", "-D", "warnings"]
 
 [tasks.verify-merge]
